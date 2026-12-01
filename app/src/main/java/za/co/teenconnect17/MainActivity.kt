@@ -133,6 +133,7 @@ fun TeenConnectApp() {
                     }
                 } else {
                     item { WatchTogetherPanel(auth = auth, db = db) }
+                    item { GameArenaPanel(auth = auth, db = db) }
                     item { Text("Friend requests", style = MaterialTheme.typography.titleLarge) }
                     item {
                         OutlinedButton(enabled = !busy, onClick = { loadIncoming() }, modifier = Modifier.fillMaxWidth()) {
