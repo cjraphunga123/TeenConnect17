@@ -132,6 +132,7 @@ fun TeenConnectApp() {
                         Text("Before public launch: add verified age checks, parent/guardian consent, privacy controls and moderation.")
                     }
                 } else {
+                    item { WatchTogetherPanel(auth = auth, db = db) }
                     item { Text("Friend requests", style = MaterialTheme.typography.titleLarge) }
                     item {
                         OutlinedButton(enabled = !busy, onClick = { loadIncoming() }, modifier = Modifier.fillMaxWidth()) {
