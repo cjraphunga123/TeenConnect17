@@ -9,11 +9,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
@@ -24,6 +24,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class FriendRequest(
+    val id: String,
+    val fromUid: String,
+    val displayName: String
+)
+
 @Composable
 fun TeenConnectApp() {
     val auth = remember { runCatching { FirebaseAuth.getInstance() }.getOrNull() }
@@ -31,11 +37,32 @@ fun TeenConnectApp() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("Connect Firebase to enable accounts and live chat.") }
-    var signedIn by remember { mutableStateOf(auth?.currentUser != null) }
     var friendEmail by remember { mutableStateOf("") }
-    var chatText by remember { mutableStateOf("") }
-    var messages by remember { mutableStateOf(listOf<String>()) }
+    var message by remember { mutableStateOf("A learning and friendship space for ages 13–17.") }
+    var signedIn by remember { mutableStateOf(auth?.currentUser != null) }
+    var incoming by remember { mutableStateOf(listOf<FriendRequest>()) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun loadIncoming() {
+        val uid = auth?.currentUser?.uid
+        if (uid == null || db == null) {
+            message = "Sign in to view friend requests."
+            return
+        }
+        busy = true
+        db.collection("friendRequests").whereEqualTo("toUid", uid).whereEqualTo("status", "pending").get()
+            .addOnSuccessListener { snapshot ->
+                incoming = snapshot.documents.map { doc ->
+                    FriendRequest(doc.id, doc.getString("fromUid") ?: "", doc.getString("fromName") ?: "TeenConnect learner")
+                }
+                busy = false
+                message = if (incoming.isEmpty()) "No new friend requests." else "You have ${incoming.size} pending request(s)."
+            }
+            .addOnFailureListener {
+                busy = false
+                message = it.localizedMessage ?: "Could not load friend requests."
+            }
+    }
 
     MaterialTheme {
         Scaffold { padding ->
@@ -45,78 +72,174 @@ fun TeenConnectApp() {
             ) {
                 item {
                     Text("TeenConnect 17", style = MaterialTheme.typography.headlineMedium)
-                    Text("A safer learning and friendship space for ages 13–17.")
+                    Text("Learn. Connect. Stay safe.", style = MaterialTheme.typography.titleMedium)
                     Text(message, color = MaterialTheme.colorScheme.primary)
                 }
                 if (!signedIn) {
                     item { OutlinedTextField(displayName, { displayName = it }, label = { Text("Display name") }, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth()) }
-                    item { OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth()) }
                     item {
-                        Button(onClick = {
+                        OutlinedTextField(password, { password = it }, label = { Text("Password") },
+                            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    }
+                    item {
+                        Button(enabled = !busy, onClick = {
                             if (auth == null || db == null) {
-                                message = "Firebase is not configured yet. Add app/google-services.json."
-                            } else if (email.isBlank() || password.length < 6 || displayName.isBlank()) {
-                                message = "Enter a display name, valid email and password (at least 6 characters)."
+                                message = "Firebase is not configured. Check app/google-services.json."
+                            } else if (email.isBlank() || !email.contains("@") || password.length < 6 || displayName.isBlank()) {
+                                message = "Enter a display name, valid email and password of at least 6 characters."
                             } else {
+                                busy = true
                                 auth.createUserWithEmailAndPassword(email.trim(), password)
                                     .addOnSuccessListener { result ->
-                                        val uid = result.user?.uid ?: return@addOnSuccessListener
-                                        db.collection("users").document(uid).set(
-                                            mapOf("displayName" to displayName.trim(), "email" to email.trim(),
-                                                "ageBand" to "13-17", "createdAt" to System.currentTimeMillis())
-                                        ).addOnSuccessListener {
-                                            signedIn = true
-                                            message = "Account created. Keep personal details private."
-                                        }.addOnFailureListener { message = it.localizedMessage ?: "Profile setup failed." }
-                                    }.addOnFailureListener { message = it.localizedMessage ?: "Registration failed." }
+                                        val uid = result.user?.uid
+                                        if (uid == null) {
+                                            busy = false
+                                            message = "Account created, but the learner profile could not be identified."
+                                        } else {
+                                            db.collection("users").document(uid).set(
+                                                mapOf("displayName" to displayName.trim(), "email" to email.trim(),
+                                                    "ageBand" to "13-17", "createdAt" to System.currentTimeMillis())
+                                            ).addOnSuccessListener {
+                                                signedIn = true
+                                                busy = false
+                                                message = "Welcome. Protect your personal information."
+                                            }.addOnFailureListener {
+                                                busy = false
+                                                message = it.localizedMessage ?: "Profile setup failed."
+                                            }
+                                        }
+                                    }.addOnFailureListener {
+                                        busy = false
+                                        message = it.localizedMessage ?: "Registration failed."
+                                    }
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Create learner account") }
                     }
                     item {
-                        OutlinedButton(onClick = {
-                            if (auth == null) message = "Add Firebase configuration first."
-                            else auth.signInWithEmailAndPassword(email.trim(), password)
-                                .addOnSuccessListener { signedIn = true; message = "Welcome back." }
-                                .addOnFailureListener { message = it.localizedMessage ?: "Sign-in failed." }
+                        OutlinedButton(enabled = !busy, onClick = {
+                            if (auth == null) message = "Firebase is not configured."
+                            else if (email.isBlank() || password.isBlank()) message = "Enter your email and password."
+                            else {
+                                busy = true
+                                auth.signInWithEmailAndPassword(email.trim(), password)
+                                    .addOnSuccessListener { signedIn = true; busy = false; message = "Welcome back." }
+                                    .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Sign-in failed." }
+                            }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
                     }
-                } else {
-                    item { Text("Friends", style = MaterialTheme.typography.titleLarge) }
-                    item { OutlinedTextField(friendEmail, { friendEmail = it }, label = { Text("Friend's registered email") }, modifier = Modifier.fillMaxWidth()) }
                     item {
-                        Button(onClick = {
+                        Text("Before public launch: add verified age checks, parent/guardian consent, privacy controls and moderation.")
+                    }
+                } else {
+                    item { Text("Friend requests", style = MaterialTheme.typography.titleLarge) }
+                    item {
+                        OutlinedButton(enabled = !busy, onClick = { loadIncoming() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Refresh incoming requests")
+                        }
+                    }
+                    if (incoming.isEmpty()) {
+                        item { Text("Your incoming requests will appear here.") }
+                    } else {
+                        items(incoming, key = { it.id }) { request ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(request.displayName, style = MaterialTheme.typography.titleMedium)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(enabled = !busy, onClick = {
+                                            val user = auth?.currentUser
+                                            if (user == null || db == null) return@Button
+                                            busy = true
+                                            val requestRef = db.collection("friendRequests").document(request.id)
+                                            requestRef.update("status", "accepted").addOnSuccessListener {
+                                                val friendship = mapOf(
+                                                    "userA" to user.uid, "userB" to request.fromUid,
+                                                    "status" to "accepted", "createdAt" to System.currentTimeMillis()
+                                                )
+                                                val batch = db.batch()
+                                                batch.set(db.collection("friendships").document("${user.uid}_${request.fromUid}"), friendship)
+                                                batch.set(db.collection("friendships").document("${request.fromUid}_${user.uid}"), friendship)
+                                                batch.commit().addOnSuccessListener {
+                                                    incoming = incoming.filterNot { it.id == request.id }
+                                                    busy = false
+                                                    message = "Friend request accepted."
+                                                }.addOnFailureListener {
+                                                    busy = false
+                                                    message = it.localizedMessage ?: "Could not create friendship."
+                                                }
+                                            }.addOnFailureListener {
+                                                busy = false
+                                                message = it.localizedMessage ?: "Could not accept request."
+                                            }
+                                        }) { Text("Accept") }
+                                        OutlinedButton(enabled = !busy, onClick = {
+                                            db?.collection("friendRequests")?.document(request.id)
+                                                ?.update("status", "declined")
+                                                ?.addOnSuccessListener {
+                                                    incoming = incoming.filterNot { it.id == request.id }
+                                                    message = "Request declined."
+                                                }?.addOnFailureListener {
+                                                    message = it.localizedMessage ?: "Could not decline request."
+                                                }
+                                        }) { Text("Decline") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { Text("Find a learner", style = MaterialTheme.typography.titleLarge) }
+                    item {
+                        OutlinedTextField(friendEmail, { friendEmail = it }, label = { Text("Friend's registered email") }, modifier = Modifier.fillMaxWidth())
+                    }
+                    item {
+                        Button(enabled = !busy, onClick = {
                             val user = auth?.currentUser
                             if (user == null || db == null || friendEmail.isBlank()) {
-                                message = "Sign in and enter your friend's registered email."
+                                message = "Enter your friend's registered email."
                             } else {
+                                busy = true
                                 db.collection("users").whereEqualTo("email", friendEmail.trim()).limit(1).get()
                                     .addOnSuccessListener { result ->
                                         val friend = result.documents.firstOrNull()
-                                        if (friend == null) message = "No learner found with that email."
-                                        else if (friend.id == user.uid) message = "You cannot send a request to yourself."
-                                        else {
+                                        if (friend == null) {
+                                            busy = false
+                                            message = "No learner found with that email."
+                                        } else if (friend.id == user.uid) {
+                                            busy = false
+                                            message = "You cannot send a request to yourself."
+                                        } else {
                                             val requestId = UUID.randomUUID().toString()
                                             db.collection("friendRequests").document(requestId).set(
                                                 mapOf("fromUid" to user.uid, "toUid" to friend.id,
+                                                    "fromName" to (displayName.ifBlank { user.displayName ?: "TeenConnect learner" }),
                                                     "status" to "pending", "createdAt" to System.currentTimeMillis())
-                                            ).addOnSuccessListener { message = "Friend request sent. Chat unlocks only after acceptance." }
-                                                .addOnFailureListener { message = it.localizedMessage ?: "Could not send request." }
+                                            ).addOnSuccessListener {
+                                                busy = false
+                                                message = "Friend request sent. Messaging stays locked until accepted."
+                                            }.addOnFailureListener {
+                                                busy = false
+                                                message = it.localizedMessage ?: "Could not send request."
+                                            }
                                         }
-                                    }.addOnFailureListener { message = it.localizedMessage ?: "Search failed." }
+                                    }.addOnFailureListener {
+                                        busy = false
+                                        message = it.localizedMessage ?: "Learner search failed."
+                                    }
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Send friend request") }
                     }
-                    item { Text("Safety", style = MaterialTheme.typography.titleLarge) }
-                    item { Text("• Private messages require an accepted friend request.\n• Block or report anyone who makes you uncomfortable.\n• Never share your home address, school timetable or passwords.\n• Tell a trusted adult if you feel unsafe.") }
+                    item { Text("Safety centre", style = MaterialTheme.typography.titleLarge) }
+                    item {
+                        Text("• Only connect with people you know.\n• Never share passwords, home addresses or live location.\n• Block/report tools and active moderation are required before public launch.\n• Tell a trusted adult if anyone makes you uncomfortable.")
+                    }
                     item {
                         OutlinedButton(onClick = {
                             auth?.signOut()
                             signedIn = false
+                            incoming = emptyList()
                             message = "You have signed out."
                         }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
                     }
-                    item { Text("Private chat will activate after friend-request acceptance and Firebase security rules are deployed.") }
                 }
             }
         }
