@@ -154,7 +154,7 @@ fun TeenConnectApp() {
                                             requestRef.update("status", "accepted").addOnSuccessListener {
                                                 val friendship = mapOf(
                                                     "userA" to user.uid, "userB" to request.fromUid,
-                                                    "status" to "accepted", "createdAt" to System.currentTimeMillis()
+                                                    "status" to "accepted", "requestId" to request.id, "createdAt" to System.currentTimeMillis()
                                                 )
                                                 val batch = db.batch()
                                                 batch.set(db.collection("friendships").document("${user.uid}_${request.fromUid}"), friendship)
