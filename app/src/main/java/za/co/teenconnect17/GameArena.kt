@@ -48,7 +48,7 @@ fun GameArenaPanel(auth: FirebaseAuth?, db: FirebaseFirestore?) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Game Arena · Online Challenges", style = MaterialTheme.typography.titleLarge)
-            Text("Compete with a friend in quick maths duels. Earn points for the in-app rewards shop.")
+            Text("Practice a maths duel with an accepted friend. Competitive scoring and rewards are temporarily disabled until trusted server-side anti-cheat validation is installed.")
             Text("Your points: $myPoints  •  Opponent: $opponentPoints", style = MaterialTheme.typography.titleMedium)
             if (activeCode.isBlank()) {
                 Button(enabled = user != null && db != null && !busy, onClick = {
@@ -93,7 +93,7 @@ fun GameArenaPanel(auth: FirebaseAuth?, db: FirebaseFirestore?) {
                 Text("Game code: $activeCode  •  $opponent")
                 Text(question, style = MaterialTheme.typography.headlineMedium)
                 OutlinedTextField(answer, { answer = it }, label = { Text("Your answer") })
-                Button(enabled = answer.toIntOrNull() != null && !busy, onClick = {
+                Button(enabled = false, onClick = {
                     val uid = user?.uid ?: return@Button
                     val value = answer.toIntOrNull() ?: return@Button
                     val ref = db?.collection("gameRooms")?.document(activeCode) ?: return@Button
@@ -105,11 +105,11 @@ fun GameArenaPanel(auth: FirebaseAuth?, db: FirebaseFirestore?) {
                             answer = ""
                             busy = false
                         }.addOnFailureListener { busy = false; status = it.localizedMessage ?: "Could not submit answer." }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Submit answer") }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Scoring coming after anti-cheat setup") }
                 OutlinedButton(onClick = { activeCode = ""; answer = ""; status = "You left the game." }, modifier = Modifier.fillMaxWidth()) { Text("Leave duel") }
             }
             Text(status, color = MaterialTheme.colorScheme.primary)
-            Text("Points are prototype in-app rewards only. They have no cash value and cannot be withdrawn or exchanged for money. Purchases/rewards must be enabled only after moderation, anti-cheat validation and guardian approval.", style = MaterialTheme.typography.bodySmall)
+            Text("No points can currently be earned, transferred or redeemed. A rewards shop will only be enabled after secure server-side scoring, guardian controls and an approved age-appropriate catalogue are implemented.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
