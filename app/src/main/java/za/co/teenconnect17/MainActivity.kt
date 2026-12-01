@@ -123,10 +123,52 @@ fun TeenConnectApp() {
                             else {
                                 busy = true
                                 auth.signInWithEmailAndPassword(email.trim(), password)
-                                    .addOnSuccessListener {
-                                        signedIn = true
-                                        busy = false
-                                        message = "Welcome back."
+                                    .addOnSuccessListener { result ->
+                                        val user = result.user
+                                        if (user == null) {
+                                            busy = false
+                                            message = "Signed in, but the learner account could not be identified."
+                                        } else {
+                                            val profileRef = db?.collection("users")?.document(user.uid)
+                                            if (profileRef == null) {
+                                                busy = false
+                                                message = "Signed in, but learner profile storage is unavailable."
+                                            } else {
+                                                profileRef.get()
+                                                    .addOnSuccessListener { profile ->
+                                                        if (profile.exists()) {
+                                                            signedIn = true
+                                                            busy = false
+                                                            message = "Welcome back."
+                                                        } else {
+                                                            val name = displayName.trim().ifBlank {
+                                                                user.email?.substringBefore("@")?.take(40) ?: "TeenConnect learner"
+                                                            }
+                                                            val profileData = mapOf(
+                                                                "displayName" to name,
+                                                                "email" to (user.email ?: email.trim()),
+                                                                "ageBand" to "13-17",
+                                                                "createdAt" to System.currentTimeMillis()
+                                                            )
+                                                            profileRef.set(profileData)
+                                                                .addOnSuccessListener {
+                                                                    displayName = name
+                                                                    signedIn = true
+                                                                    busy = false
+                                                                    message = "Welcome back. Your learner profile has been created."
+                                                                }
+                                                                .addOnFailureListener { profileError ->
+                                                                    busy = false
+                                                                    message = "Signed in, but profile creation failed: ${profileError.localizedMessage ?: profileError.javaClass.simpleName}"
+                                                                }
+                                                        }
+                                                    }
+                                                    .addOnFailureListener { profileError ->
+                                                        busy = false
+                                                        message = "Signed in, but profile check failed: ${profileError.localizedMessage ?: profileError.javaClass.simpleName}"
+                                                    }
+                                            }
+                                        }
                                     }
                                     .addOnFailureListener { error ->
                                         busy = false
