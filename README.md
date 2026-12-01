@@ -25,3 +25,14 @@ This is an initial development scaffold, not a finished production service. Befo
 
 ## Build
 GitHub Actions builds a debug APK on pushes to `main` and manual workflow runs. Download it from the workflow run's Artifacts section after a successful build.
+
+
+## Latest development milestone
+- Incoming friend-request inbox with manual refresh.
+- Accept and decline actions.
+- Acceptance creates reciprocal friendship records.
+- Friend requests now carry a display name for the inbox.
+- Firestore rules updated for request decisions and friendship-gated message access.
+
+## Safety and release status
+This remains a development build, not a public-ready app for minors. The current email-based learner lookup requires a privacy redesign before launch because authenticated users can read profile documents. Add privacy-preserving usernames, verified age and guardian-consent flows, block/report enforcement, moderation, deletion/export controls and independent security testing. Private chat UI and live message delivery are not yet implemented.
