@@ -40,7 +40,11 @@ service cloud.firestore {
         && request.resource.data.userA is string
         && request.resource.data.userB is string
         && request.auth.uid in [request.resource.data.userA, request.resource.data.userB]
-        && exists(/databases/$(database)/documents/friendRequests/$(request.resource.data.userB + "_" + request.resource.data.userA));
+        && request.resource.data.requestId is string
+        && exists(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId))
+        && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.status == "accepted"
+        && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.fromUid == request.resource.data.userB
+        && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.toUid == request.resource.data.userA;
       allow read: if signedIn()
         && (resource.data.userA == request.auth.uid || resource.data.userB == request.auth.uid);
       allow update: if false;
