@@ -123,8 +123,28 @@ fun TeenConnectApp() {
                             else {
                                 busy = true
                                 auth.signInWithEmailAndPassword(email.trim(), password)
-                                    .addOnSuccessListener { signedIn = true; busy = false; message = "Welcome back." }
-                                    .addOnFailureListener { busy = false; message = it.localizedMessage ?: "Sign-in failed." }
+                                    .addOnSuccessListener {
+                                        signedIn = true
+                                        busy = false
+                                        message = "Welcome back."
+                                    }
+                                    .addOnFailureListener { error ->
+                                        busy = false
+                                        val code = (error as? com.google.firebase.auth.FirebaseAuthException)?.errorCode
+                                            ?: error.javaClass.simpleName
+                                        android.util.Log.e("TeenConnect17Auth", "Sign-in failed ($code)", error)
+                                        message = when (code) {
+                                            "ERROR_INVALID_EMAIL" -> "That email address is not valid. Check it and try again."
+                                            "ERROR_USER_NOT_FOUND" -> "No account exists for this email. Create a learner account first."
+                                            "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> "Email or password is incorrect. Check both, or use password reset."
+                                            "ERROR_USER_DISABLED" -> "This account has been disabled. Contact support."
+                                            "ERROR_TOO_MANY_REQUESTS" -> "Too many attempts. Wait a few minutes and try again."
+                                            "ERROR_NETWORK_REQUEST_FAILED" -> "Network error. Check your internet connection and try again."
+                                            "ERROR_OPERATION_NOT_ALLOWED" -> "Email/password sign-in is disabled in Firebase Authentication."
+                                            "ERROR_APP_NOT_AUTHORIZED" -> "This app is not authorised in Firebase. Check the Android package and SHA fingerprints in Firebase."
+                                            else -> "Sign-in failed ($code). Check internet, Firebase Email/Password settings, and the account details."
+                                        }
+                                    }
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
                     }
