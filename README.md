@@ -36,3 +36,8 @@ GitHub Actions builds a debug APK on pushes to `main` and manual workflow runs. 
 
 ## Safety and release status
 This remains a development build, not a public-ready app for minors. The current email-based learner lookup requires a privacy redesign before launch because authenticated users can read profile documents. Add privacy-preserving usernames, verified age and guardian-consent flows, block/report enforcement, moderation, deletion/export controls and independent security testing. Private chat UI and live message delivery are not yet implemented.
+
+## Dual-store publication preparation
+See [SAFETY_AND_RELEASE_PLAN.md](SAFETY_AND_RELEASE_PLAN.md) for launch blockers and [STORE_LISTING_DRAFT.md](STORE_LISTING_DRAFT.md) for draft store copy.
+
+The Firestore rules were tightened to prevent other learners reading profile email addresses. This means the existing email-based friend search must be replaced by private handle lookup before friend discovery can be used. Client-side Game Arena scoring has also been disabled until a trusted server-side anti-cheat function is implemented. Do not publish this prototype to the public stores yet.
