@@ -188,7 +188,7 @@ fun WatchTogetherPanel(auth: FirebaseAuth?, db: FirebaseFirestore?) {
                     modifier = Modifier.fillMaxWidth().height(220.dp),
                     factory = { ctx ->
                         PlayerView(ctx).apply {
-                            player = this@WatchTogetherPanel.let { player }
+                            this.player = player
                             useController = true
                             layoutParams = ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
